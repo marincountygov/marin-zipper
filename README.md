@@ -8,7 +8,7 @@ Marin Zipper follows the [MarinOS security standard](https://github.com/marincou
 
 ## Files
 
-- `index.html` - MarinOS shell web components (`marin-os-banner`, `marin-app-header`, `marin-app-info`, `marin-app-footer`, `marin-app-feedback`), ZIP form, drag-and-drop area.
+- `index.html` - MarinOS shell web components (`marin-os-banner`, `marin-app-header`, `marin-app-info`, `marin-app-footer`), ZIP form, drag-and-drop area.
 - `assets/app.css` - App-specific styles.
 - `assets/app.js` - File selection, full-page drag-and-drop, query-driven ZIP filename fields, password handling, ZIP creation, progress, cancellation, automatic download, and fallback download logic.
 - `assets/vendor/zip.js/zip-native.min.js` - Official vendored zip.js native browser build.
