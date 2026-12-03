@@ -1,0 +1,2 @@
+# Test dependency only; not used by the published browser application.
+playwright==1.65.2

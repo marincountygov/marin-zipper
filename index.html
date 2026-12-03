@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Marin Zipper | Marin County</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%23000'/%3E%3Cg fill='none' stroke='%23e5b53b' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round' transform='translate(9,9) scale(1.25)'%3E%3Cpath d='M13.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v11.5'/%3E%3Cpath d='M14 2v5a1 1 0 0 0 1 1h5'/%3E%3Cpath d='M8 12v-1'/%3E%3Cpath d='M8 18v-2'/%3E%3Cpath d='M8 7V6'/%3E%3Ccircle cx='8' cy='20' r='2'/%3E%3C/g%3E%3C/svg%3E">
-    <meta name="description" content="Create password-protected AES-encrypted ZIP files in the browser.">
+    <meta name="description" content="Create password-protected AES-encrypted ZIP files and extract ZIP files locally in the browser.">
     <link rel="stylesheet" href="vendor/marinos/marinos.css">
     <link rel="stylesheet" href="assets/app.css">
   </head>
@@ -19,8 +19,8 @@
         <span class="zip-drop-overlay__icon" aria-hidden="true">
           <svg viewBox="0 0 48 48"><path d="M24 6v24"/><path d="m14 18 10-12 10 12"/><path d="M8 29v10a3 3 0 0 0 3 3h26a3 3 0 0 0 3-3V29"/></svg>
         </span>
-        <h2>Drop files to add them</h2>
-        <p class="app-help-text">Files are processed locally in this browser. They are not uploaded by this page.</p>
+        <h2 id="drop-overlay-title">Drop files to add them</h2>
+        <p id="drop-overlay-text" class="app-help-text">Files are processed locally in this browser. They are not uploaded by this page.</p>
       </div>
     </div>
 
@@ -28,135 +28,279 @@
 
     <marin-app-header
       app-name="Marin Zipper"
-      app-description="Compress and encrypt files locally in your browser."
+      app-id="marin-zipper"
+      app-description="Compress, encrypt, and extract ZIP files locally in your browser."
     >
       <template data-icon>
-        <svg viewBox="0 0 24 24"><path d="M13.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v11.5"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M8 12v-1"/><path d="M8 18v-2"/><path d="M8 7V6"/><circle cx="8" cy="20" r="2"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v11.5"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M8 12v-1"/><path d="M8 18v-2"/><path d="M8 7V6"/><circle cx="8" cy="20" r="2"/></svg>
       </template>
     </marin-app-header>
 
     <main id="main" class="container app-main">
-      <section id="start" data-tab-section="start" aria-labelledby="start-heading">
-        <div class="zip-grid">
-          <div class="app-card">
-            <div id="dropzone" class="zip-dropzone" data-active="false">
-              <div>
-                <h2 id="start-heading">Drop files anywhere on this page</h2>
-                <p class="app-help-text">You can also choose files using the button below. Files remain only on your device.<br>Do not include sensitive information in file names.</p>
-                <div class="zip-drop-actions">
-                  <button type="button" id="choose-files-button" class="action-button" data-icon="upload">Choose files</button>
-                  <button type="button" id="choose-folder-button" class="action-button" data-icon="folder-open">Choose folder</button>
-                  <button type="button" id="clear-files-button" class="action-button" data-icon="x" aria-label="Clear files" title="Clear files" disabled></button>
+      <div id="app-status-message" role="status" aria-live="polite"></div>
+
+      <section id="start" data-tab-section="start" aria-label="ZIP tools">
+        <div class="tab-list" role="tablist" aria-label="ZIP mode">
+          <button
+            type="button"
+            id="tab-create"
+            class="tab-button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panel-create"
+          >Create ZIP</button>
+          <button
+            type="button"
+            id="tab-extract"
+            class="tab-button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-extract"
+          >Extract ZIP</button>
+        </div>
+
+        <div id="panel-create" role="tabpanel" aria-labelledby="tab-create">
+          <div class="zip-grid">
+            <div class="app-card">
+              <div id="create-dropzone" class="zip-dropzone" data-active="false">
+                <div>
+                  <h2 id="create-heading">Drop files anywhere on this page</h2>
+                  <p class="app-help-text">You can also choose files using the button below. Files remain only on your device.<br>Do not include sensitive information in file names.</p>
+                  <div class="zip-drop-actions">
+                    <button type="button" id="choose-files-button" class="action-button" data-icon="upload">Choose files</button>
+                    <button type="button" id="choose-folder-button" class="action-button" data-icon="folder-open">Choose folder</button>
+                    <button type="button" id="clear-files-button" class="action-button" data-icon="x" aria-label="Clear files" title="Clear files" disabled></button>
+                  </div>
+                  <!-- marin-shared-helpers: allow (Zipper adds dropped folders by walking their entries, which marinUpload does not do) -->
+                  <input id="file-input" class="visually-hidden" type="file" multiple tabindex="-1" aria-label="Choose files to add">
+                  <!-- marin-shared-helpers: allow (the folder picker is part of the same folder-adding flow) -->
+                  <input id="folder-input" class="visually-hidden" type="file" multiple webkitdirectory tabindex="-1" aria-label="Choose a folder to add">
+                  <div class="zip-summary" aria-live="polite">
+                    <span class="app-badge" id="selected-count">0 files</span>
+                    <span class="app-badge" id="selected-size">0 bytes</span>
+                  </div>
                 </div>
-                <!-- marin-shared-helpers: allow (Zipper adds dropped folders by walking their entries, which marinUpload does not do) -->
-                <input id="file-input" class="visually-hidden" type="file" multiple tabindex="-1" aria-label="Choose files to add">
-                <!-- marin-shared-helpers: allow (the folder picker is part of the same folder-adding flow) -->
-                <input id="folder-input" class="visually-hidden" type="file" multiple webkitdirectory tabindex="-1" aria-label="Choose a folder to add">
-                <div class="zip-summary" aria-live="polite">
-                  <span class="app-badge" id="selected-count">0 files</span>
-                  <span class="app-badge" id="selected-size">0 bytes</span>
+              </div>
+
+              <div id="large-file-warning" class="app-alert app-alert--warning zip-warning" hidden>
+                Large browser-generated ZIPs can be limited by available memory and browser download behavior. For multi-gigabyte packages, test with the target browser before relying on this workflow.
+              </div>
+
+              <div id="empty-files" class="app-empty zip-empty">No files selected.</div>
+              <div id="file-list" class="zip-file-list" role="list" aria-label="Selected files"></div>
+            </div>
+
+            <form id="zip-form" class="app-card" novalidate>
+              <h2>Settings</h2>
+
+              <div id="filename-fields" class="zip-filename-fields" hidden>
+                <h3>File name fields</h3>
+                <div class="app-form-grid">
+                  <div class="app-field" data-filename-param="currentdate" hidden>
+                    <label for="filename-currentdate">Current date</label>
+                    <input id="filename-currentdate" name="filename-currentdate" type="text" inputmode="numeric" autocomplete="off" placeholder="yyyy-mm-dd">
+                  </div>
+                  <div class="app-field" data-filename-param="county" hidden>
+                    <label for="filename-county">County</label>
+                    <input id="filename-county" name="filename-county" type="text" autocomplete="off">
+                  </div>
+                  <div class="app-field" data-filename-param="lastname" hidden>
+                    <label for="filename-lastname">Last Name</label>
+                    <input id="filename-lastname" name="filename-lastname" type="text" autocomplete="off">
+                  </div>
+                  <div class="app-field" data-filename-param="dob" hidden>
+                    <label for="filename-dob">Date of birth</label>
+                    <input id="filename-dob" name="filename-dob" type="text" inputmode="numeric" autocomplete="off" placeholder="yyyy-mm-dd">
+                  </div>
                 </div>
+              </div>
+
+              <div class="app-field">
+                <label for="zip-name">ZIP file name</label>
+                <input id="zip-name" name="zip-name" type="text" value="marin-encrypted-files.zip" autocomplete="off" required>
+                <small id="zip-name-help" class="app-help-text">The .zip extension is added automatically if omitted.</small>
+              </div>
+
+              <div class="app-field">
+                <label for="zip-password">Password <span class="app-required">required</span></label>
+                <input id="zip-password" name="zip-password" type="password" minlength="12" autocomplete="new-password" aria-describedby="password-help" required>
+              </div>
+
+              <div class="app-field">
+                <label for="zip-password-confirm">Confirm password <span class="app-required">required</span></label>
+                <input id="zip-password-confirm" name="zip-password-confirm" type="password" minlength="12" autocomplete="new-password" aria-describedby="password-help" required>
+                <small id="password-help" class="app-help-text">Must be at least 12 characters. Passwords are not stored by this page.</small>
+              </div>
+
+              <div class="zip-password-actions app-field">
+                <button type="button" id="generate-password-button" class="action-button">Generate password</button>
+                <button type="button" id="toggle-password-button" class="action-button" data-icon="eye" aria-pressed="false" aria-label="Show passwords" title="Show passwords"></button>
+              </div>
+
+              <div class="app-form-grid zip-advanced-options" hidden aria-hidden="true">
+                <div class="app-field">
+                  <label for="encryption-strength">Encryption</label>
+                  <select id="encryption-strength" name="encryption-strength">
+                    <option value="3" selected>AES-256</option>
+                    <option value="2">AES-192</option>
+                    <option value="1">AES-128</option>
+                  </select>
+                </div>
+
+                <div class="app-field">
+                  <label for="compression-level">Compression level</label>
+                  <select id="compression-level" name="compression-level">
+                    <option value="0">Store only</option>
+                    <option value="3">Faster</option>
+                    <option value="6" selected>Balanced</option>
+                    <option value="9">Smaller</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="zip-actions">
+                <button type="submit" id="create-zip-button" disabled>Create encrypted ZIP</button>
+                <button type="button" id="cancel-button" class="action-button" hidden>Cancel</button>
+              </div>
+
+              <div id="progress-wrap" class="zip-progress-wrap" hidden>
+                <progress id="zip-progress" value="0" max="100"></progress>
+                <div id="progress-text" class="zip-progress-text">Preparing...</div>
+              </div>
+
+              <a id="download-link" class="action-button zip-download" role="button" href="#" download data-icon="download" hidden>Download encrypted ZIP</a>
+            </form>
+          </div>
+        </div>
+
+        <div id="panel-extract" role="tabpanel" aria-labelledby="tab-extract" hidden>
+          <div class="zip-grid">
+            <div class="app-card">
+              <div id="extract-dropzone" class="zip-dropzone" data-active="false">
+                <div>
+                  <h2 id="extract-heading">Upload</h2>
+                  <p id="extract-upload-help" class="app-help-text">Drag and drop a <code>.zip</code> file anywhere on this page, or use the browse button. Your file stays in this browser.</p>
+                  <div class="zip-drop-actions">
+                    <button type="button" id="choose-zip-button" class="action-button" data-icon="upload">Browse files</button>
+                    <button type="button" id="clear-zip-button" class="action-button" data-icon="x" aria-label="Clear ZIP" title="Clear ZIP" disabled></button>
+                  </div>
+                  <input id="zip-input" class="visually-hidden" type="file" tabindex="-1" aria-label="Upload a ZIP file" aria-describedby="extract-upload-help" accept=".zip,application/zip,application/x-zip-compressed">
+                  <div class="zip-summary" aria-live="polite">
+                    <span class="app-badge" id="selected-file-name">No ZIP selected</span>
+                    <span class="app-badge" id="selected-file-size">0 bytes</span>
+                  </div>
+                </div>
+              </div>
+
+              <div id="extract-large-file-warning" class="app-alert app-alert--warning zip-warning" hidden>
+                Large ZIP files can be limited by available browser memory. Extracting files keeps the extracted content in this browser until you clear the ZIP or reload the page.
+              </div>
+
+              <div id="zip-details" class="unzip-details" hidden>
+                <h3>Selected ZIP</h3>
+                <dl class="details">
+                  <dt>File</dt>
+                  <dd id="zip-detail-name"></dd>
+                  <dt>Size</dt>
+                  <dd id="zip-detail-size"></dd>
+                </dl>
               </div>
             </div>
 
-            <div id="large-file-warning" class="app-alert app-alert--warning zip-warning" hidden>
-              Large browser-generated ZIPs can be limited by available memory and browser download behavior. For multi-gigabyte packages, test with the target browser before relying on this workflow.
-            </div>
+            <form id="unzip-form" class="app-card" novalidate>
+              <h2>Settings</h2>
 
-            <div id="empty-files" class="app-empty zip-empty">No files selected.</div>
-            <div id="file-list" class="zip-file-list" role="list" aria-label="Selected files"></div>
+              <div class="app-field">
+                <label for="extract-password">Password</label>
+                <input id="extract-password" name="extract-password" type="password" autocomplete="current-password" aria-describedby="extract-password-help">
+                <small id="extract-password-help" class="app-help-text">Required for encrypted ZIP files. Passwords are not stored by this page.</small>
+              </div>
+
+              <div class="zip-password-actions app-field">
+                <button type="button" id="toggle-extract-password-button" class="action-button" data-icon="eye" aria-pressed="false" aria-label="Show password" title="Show password"></button>
+              </div>
+
+              <div id="extract-progress-wrap" class="zip-progress-wrap" hidden>
+                <label for="unzip-progress">Progress</label>
+                <progress id="unzip-progress" value="0" max="100"></progress>
+                <div id="extract-progress-text" class="zip-progress-text">Waiting to start.</div>
+              </div>
+
+              <div class="zip-actions">
+                <button type="submit" id="open-zip-button" disabled>Decrypt and list files</button>
+                <button type="button" id="extract-cancel-button" class="action-button" hidden>Cancel</button>
+              </div>
+            </form>
           </div>
 
-          <form id="zip-form" class="app-card" novalidate>
-            <h2>Settings</h2>
-
-            <div id="filename-fields" class="zip-filename-fields" hidden>
-              <h3>File name fields</h3>
-              <div class="app-form-grid">
-                <div class="app-field" data-filename-param="currentdate" hidden>
-                  <label for="filename-currentdate">Current date</label>
-                  <input id="filename-currentdate" name="filename-currentdate" type="text" inputmode="numeric" autocomplete="off" placeholder="yyyy-mm-dd">
-                </div>
-                <div class="app-field" data-filename-param="county" hidden>
-                  <label for="filename-county">County</label>
-                  <input id="filename-county" name="filename-county" type="text" autocomplete="off">
-                </div>
-                <div class="app-field" data-filename-param="lastname" hidden>
-                  <label for="filename-lastname">Last Name</label>
-                  <input id="filename-lastname" name="filename-lastname" type="text" autocomplete="off">
-                </div>
-                <div class="app-field" data-filename-param="dob" hidden>
-                  <label for="filename-dob">Date of birth</label>
-                  <input id="filename-dob" name="filename-dob" type="text" inputmode="numeric" autocomplete="off" placeholder="yyyy-mm-dd">
-                </div>
+          <section id="results-card" class="app-card unzip-results" aria-labelledby="results-heading" hidden>
+            <div class="unzip-results__header">
+              <div>
+                <h2 id="results-heading">Extracted files</h2>
+                <p class="app-help-text">Download files individually, or select multiple files and create an unencrypted ZIP.</p>
+              </div>
+              <div class="unzip-results__badges" aria-live="polite">
+                <span class="app-badge" id="extracted-count">0 files</span>
+                <span class="app-badge" id="extracted-size">0 bytes</span>
+                <span class="app-badge" id="extracted-selected-count">0 selected</span>
               </div>
             </div>
 
-            <div class="app-field">
-              <label for="zip-name">ZIP file name</label>
-              <input id="zip-name" name="zip-name" type="text" value="marin-encrypted-files.zip" autocomplete="off" required>
-              <small id="zip-name-help" class="app-help-text">The .zip extension is added automatically if omitted.</small>
-            </div>
-
-            <div class="app-field">
-              <label for="zip-password">Password <span class="app-required">required</span></label>
-              <input id="zip-password" name="zip-password" type="password" minlength="12" autocomplete="new-password" aria-describedby="password-help" required>
-            </div>
-
-            <div class="app-field">
-              <label for="zip-password-confirm">Confirm password <span class="app-required">required</span></label>
-              <input id="zip-password-confirm" name="zip-password-confirm" type="password" minlength="12" autocomplete="new-password" aria-describedby="password-help" required>
-              <small id="password-help" class="app-help-text">Must be at least 12 characters. Passwords are not stored by this page.</small>
-            </div>
-
-            <div class="zip-password-actions app-field">
-              <button type="button" id="generate-password-button" class="action-button">Generate password</button>
-              <button type="button" id="toggle-password-button" class="action-button" data-icon="eye" aria-pressed="false" aria-label="Show passwords" title="Show passwords"></button>
-            </div>
-
-            <div class="app-form-grid zip-advanced-options" hidden aria-hidden="true">
-              <div class="app-field">
-                <label for="encryption-strength">Encryption</label>
-                <select id="encryption-strength" name="encryption-strength">
-                  <option value="3" selected>AES-256</option>
-                  <option value="2">AES-192</option>
-                  <option value="1">AES-128</option>
-                </select>
+            <div class="unzip-toolbar">
+              <button type="button" id="select-all-button" class="action-button">Select all</button>
+              <button type="button" id="clear-selection-button" class="action-button">Clear selection</button>
+              <div class="app-field unzip-output-name">
+                <label for="output-zip-name">Unencrypted ZIP file name</label>
+                <input id="output-zip-name" type="text" value="marin-unzipped-files.zip" autocomplete="off">
               </div>
-
-              <div class="app-field">
-                <label for="compression-level">Compression level</label>
-                <select id="compression-level" name="compression-level">
-                  <option value="0">Store only</option>
-                  <option value="3">Faster</option>
-                  <option value="6" selected>Balanced</option>
-                  <option value="9">Smaller</option>
-                </select>
-              </div>
+              <button type="button" id="download-selected-button" class="action-button" data-icon="download" disabled>Download selected as unencrypted ZIP</button>
             </div>
 
-            <div class="zip-actions">
-              <button type="submit" id="create-zip-button" disabled>Create encrypted ZIP</button>
-              <button type="button" id="cancel-button" class="action-button" hidden>Cancel</button>
+            <div id="results-empty" class="app-empty unzip-empty" hidden>No files were found in this ZIP.</div>
+            <div class="app-table-wrap unzip-table-wrap">
+              <table class="unzip-table">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="visually-hidden">Select</span></th>
+                    <th scope="col">File</th>
+                    <th scope="col">Size</th>
+                    <th scope="col">Download</th>
+                  </tr>
+                </thead>
+                <tbody id="results-body"></tbody>
+              </table>
             </div>
-
-            <div id="progress-wrap" class="zip-progress-wrap" hidden>
-              <progress id="zip-progress" value="0" max="100"></progress>
-              <div id="progress-text" class="zip-progress-text">Preparing...</div>
-            </div>
-
-            <a id="download-link" class="action-button zip-download" role="button" href="#" download data-icon="download" hidden>Download encrypted ZIP</a>
-          </form>
+          </section>
         </div>
       </section>
 
       <marin-app-info
         app-name="Marin Zipper"
+        app-id="marin-zipper"
         repo="marin-zipper"
         security-src="security.json"
       >
         <template data-about>
-          <p>Marin Zipper is a browser-only tool for creating password-protected ZIP files with ZIP AES encryption. It does not send the selected files to a server.</p>
+          <p>Marin Zipper is a browser-only tool for creating password-protected AES-encrypted ZIP files and opening or decrypting ZIP files. It does not send your files or passwords to a server.</p>
+
+          <h3>Creating encrypted ZIP files</h3>
+          <ol class="zip-help-list">
+            <li>Drop files or folders on the page, or choose them with the buttons.</li>
+            <li>Enter a ZIP file name and a password of at least 12 characters, or generate one.</li>
+            <li>Select <strong>Create encrypted ZIP</strong> to encrypt and download the archive.</li>
+          </ol>
+
+          <h3>Opening and extracting ZIP files</h3>
+          <ol class="zip-help-list">
+            <li>Switch to <strong>Extract ZIP</strong> and choose or drop a <code>.zip</code> file.</li>
+            <li>Enter the password if the ZIP file is encrypted.</li>
+            <li>Select <strong>Decrypt and list files</strong>.</li>
+            <li>Download one file at a time, or select multiple files and download them together as a new unencrypted ZIP.</li>
+          </ol>
+
+          <h3>About the unencrypted ZIP download</h3>
+          <p>When you select multiple extracted files, Marin Zipper can create a new ZIP file without password protection. This helps when an encrypted ZIP needs to be opened and repackaged for a system that does not accept encrypted ZIP files.</p>
+
           <h3>File name links</h3>
           <p>Some links to Marin Zipper can fill in parts of the ZIP file name for you. This is useful when another system sends you here with file name details already included in the link.</p>
           <p>A file name link can use these fields:</p>
@@ -169,9 +313,12 @@
           <p>Example:</p>
           <p><code>index.html?currentdate&amp;county=Marin&amp;lastname=Garcia&amp;dob=1980-01-01</code></p>
           <p>If today's date were 2026-08-28, that example would create a ZIP file name like <code>2026-08-28_Marin_Garcia_1980-01-01.zip</code>. You can still edit the fields before creating the ZIP.</p>
-          <p>Do not include sensitive information in file names unless your department has approved that naming format.</p>
-          <h3>Encrypted ZIP compatibility</h3>
-          <p>Marin Zipper creates AES-encrypted ZIP files. Windows File Explorer cannot reliably extract encrypted archives. Use 7-Zip, WinRAR, WinZip, PeaZip, or another AES ZIP-compatible extractor to open files created with this app.</p>
+
+          <h3>Compatibility</h3>
+          <p>Marin Zipper uses a local zip.js library. It creates WinZip AES-encrypted ZIP files and extracts standard and WinZip AES-encrypted ZIP files. Windows File Explorer cannot reliably extract AES-encrypted archives, so recipients outside Marin Zipper should use 7-Zip, WinRAR, WinZip, PeaZip, or another AES ZIP-compatible extractor.</p>
+
+          <h3>Security notes</h3>
+          <p>Only extract files from ZIP files you trust. Do not include sensitive information in file names unless your department has approved that naming format.</p>
         </template>
       </marin-app-info>
     </main>
@@ -179,7 +326,7 @@
     <marin-app-footer app-name="Marin Zipper"></marin-app-footer>
 
     <noscript>
-      <div class="container app-alert app-alert--danger">JavaScript is required to create an encrypted ZIP file in the browser.</div>
+      <div class="container app-alert app-alert--danger">JavaScript is required to create and extract ZIP files in the browser.</div>
     </noscript>
 
     <script src="assets/vendor/zip.js/zip-native.min.js" defer></script>
