@@ -20,6 +20,7 @@ bash -n "$ROOT_DIR/scripts/check.sh"
 # Every page must carry the content and referrer policy that security.json declares.
 python3 "$ROOT_DIR/scripts/sync-security-meta.py" --check
 python3 "$ROOT_DIR/tests/test_security_meta.py"
+python3 "$ROOT_DIR/tests/test_merged_html.py"
 if [[ -f "$SHELL_DIR/scripts/install.py" ]]; then
   python3 "$SHELL_DIR/scripts/install.py" --check "$ROOT_DIR"
 else
@@ -40,22 +41,22 @@ python3 "$ROOT_DIR/vendor/marinos/audit-a11y.py" "$ROOT_DIR" --fail
 if command -v node >/dev/null 2>&1; then
   node --check "$ROOT_DIR/assets/app.js"
   printf 'JavaScript syntax: PASS\n'
+  node --test "$ROOT_DIR/tests/test_app_flow.mjs"
 else
-  printf 'SKIP: Node is unavailable; JavaScript syntax was not checked.\n' >&2
+  printf 'SKIP: Node is unavailable; JavaScript syntax and flow tests were not checked.\n' >&2
 fi
 
 if [[ -n "$BROWSER_MODE" ]]; then
-  TEST_RUNNER="$ROOT_DIR/../marin-unzipper/tests/browser_roundtrip.py"
+  TEST_RUNNER="$ROOT_DIR/tests/browser_roundtrip.py"
   if [[ ! -f "$TEST_RUNNER" ]]; then
-    printf 'ERROR: The paired marin-unzipper repository is required for the encrypted ZIP browser test.\n' >&2
+    printf 'ERROR: The browser round-trip test is missing from this checkout.\n' >&2
     exit 1
   fi
   # An empty array is "unbound" under set -u in bash 3.2 (the bash macOS ships), so it is expanded only when it has items.
   EXTRA_ARGS=()
   if [[ "$BROWSER_MODE" == "in-memory" ]]; then EXTRA_ARGS+=(--in-memory); fi
   python3 "$TEST_RUNNER" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
-    --zipper-dir "$ROOT_DIR" \
-    --unzipper-dir "$ROOT_DIR/../marin-unzipper"
+    --app-dir "$ROOT_DIR"
 else
   printf 'SKIP: Browser tests not requested; run with --browser or --browser-in-memory.\n'
 fi

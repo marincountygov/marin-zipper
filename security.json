@@ -62,7 +62,7 @@
     {
       "control": "Clickjacking protection (frame-ancestors / X-Frame-Options)",
       "reason": "GitHub Pages cannot serve custom HTTP headers, and meta-delivered CSP ignores frame-ancestors.",
-      "riskDescription": "Low impact: no authentication, no session state, and selected files are compressed/encrypted entirely client-side and never transmitted.",
+      "riskDescription": "Low impact: no authentication, no session state, and selected files, ZIP archives, and passwords are processed entirely client-side and never transmitted.",
       "owner": "MarinOS platform team",
       "expires": "2027-09-25"
     },
@@ -75,18 +75,18 @@
     }
   ],
   "publicSecurity": {
-    "lastReviewed": "2026-09-25",
+    "lastReviewed": "2026-12-03",
     "controls": [
       "HTTPS",
       "Content Security Policy",
       "Dependency monitoring",
       "Secret scanning",
-      "Files are compressed and encrypted locally in your browser and never uploaded to a server"
+      "Files, ZIP archives, and passwords are processed locally in your browser and never uploaded to a server"
     ],
     "data": { "collectsPersonalData": false }
   },
   "review": {
-    "lastReviewed": "2026-09-25",
+    "lastReviewed": "2026-12-03",
     "owner": "MarinOS platform team"
   }
 }
