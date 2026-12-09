@@ -2,6 +2,7 @@ schema: 1
 
 project:
   name: Marin Zipper
+  description: Zip and password-protect files in your browser
   repo: marin-zipper
   type: app
   owner: County of Marin
@@ -9,7 +10,7 @@ project:
   status: beta
 
 platform:
-  shell: 3.4.0
+  shell: 3.7.0
 
 deployment:
   target: github-pages
