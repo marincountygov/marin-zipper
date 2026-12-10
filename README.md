@@ -1,5 +1,7 @@
 # Marin Zipper
 
+Zip and password-protect files in your browser
+
 Browser-only MarinOS app for creating password-protected AES-encrypted ZIP files and decrypting or extracting ZIP files locally with the official vendored zip.js native browser build and Marin App Shell.
 
 ## Security
