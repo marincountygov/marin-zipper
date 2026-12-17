@@ -14,17 +14,6 @@
     "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
   ]);
 
-  const OVERLAY_COPY = {
-    create: {
-      title: "Drop files to add them",
-      text: "Files are processed locally in this browser. They are not uploaded by this page."
-    },
-    extract: {
-      title: "Drop a ZIP file to extract",
-      text: "Your file stays in this browser. It is not uploaded by this page."
-    }
-  };
-
   const state = {
     activeTab: "create",
     dragDepth: 0,
@@ -57,8 +46,6 @@
       dropOverlayText: document.getElementById("drop-overlay-text"),
       tabCreate: document.getElementById("tab-create"),
       tabExtract: document.getElementById("tab-extract"),
-      panelCreate: document.getElementById("panel-create"),
-      panelExtract: document.getElementById("panel-extract"),
       create: {
         dropzone: document.getElementById("create-dropzone"),
         chooseFilesButton: document.getElementById("choose-files-button"),
@@ -153,7 +140,8 @@
   }
 
   function formatBytes(bytes) {
-    if (!Number.isFinite(bytes) || bytes <= 0) return "0 bytes";
+    if (!Number.isFinite(bytes) || bytes <= 0) return marinText("page.bytes", { count: 0 });
+    if (bytes < 1024) return marinText("page.bytes", { count: bytes });
     const units = ["bytes", "KB", "MB", "GB", "TB"];
     let value = bytes;
     let unitIndex = 0;
@@ -163,10 +151,6 @@
     }
     const decimals = unitIndex === 0 || value >= 100 ? 0 : 1;
     return `${value.toFixed(decimals)} ${units[unitIndex]}`;
-  }
-
-  function pluralize(word, count) {
-    return count === 1 ? word : `${word}s`;
   }
 
   function safeNumber(value) {
@@ -262,13 +246,13 @@
     return candidate;
   }
 
-  function setupPasswordToggle(button, inputs, showLabel, hideLabel) {
+  function setupPasswordToggle(button, inputs, showKey, hideKey) {
     button.addEventListener("click", () => {
       const shouldShow = inputs[0].type === "password";
       for (const input of inputs) {
         input.type = shouldShow ? "text" : "password";
       }
-      const toggleLabel = shouldShow ? hideLabel : showLabel;
+      const toggleLabel = marinText(shouldShow ? hideKey : showKey);
       button.setAttribute("aria-label", toggleLabel);
       button.title = toggleLabel;
       button.setAttribute("aria-pressed", String(shouldShow));
@@ -297,9 +281,9 @@
   }
 
   function syncOverlayCopy() {
-    const copy = OVERLAY_COPY[state.activeTab] || OVERLAY_COPY.create;
-    elements.dropOverlayTitle.textContent = copy.title;
-    elements.dropOverlayText.textContent = copy.text;
+    const mode = state.activeTab === "extract" ? "extract" : "create";
+    elements.dropOverlayTitle.textContent = marinText(`page.overlay.${mode}.title`);
+    elements.dropOverlayText.textContent = marinText(`page.overlay.${mode}.text`);
   }
 
   function updateModeUrl(tabName) {
@@ -318,18 +302,15 @@
     }
   }
 
-  function switchTab(tabName, { updateUrl = true } = {}) {
+  // The shell draws the tabs from tabs.json, shows the chosen panel and sends marin-tab; this keeps Zipper's own state.
+  function onTabShown(tabName, { updateUrl = true } = {}) {
     const target = tabName === "extract" ? "extract" : "create";
     state.activeTab = target;
-    elements.tabCreate.setAttribute("aria-selected", String(target === "create"));
-    elements.tabExtract.setAttribute("aria-selected", String(target === "extract"));
-    elements.panelCreate.hidden = target !== "create";
-    elements.panelExtract.hidden = target !== "extract";
     resetDragState();
     syncOverlayCopy();
 
     if (!window.zip) {
-      setStatus("zip.js did not load. The ZIP tool is unavailable until the script path is fixed.", "danger");
+      setStatus(marinText("error.zipLibrary"), "danger");
     } else {
       setStatus("");
     }
@@ -337,6 +318,12 @@
     if (updateUrl) {
       updateModeUrl(target);
     }
+  }
+
+  function switchTab(tabName, options) {
+    const tab = tabName === "extract" ? elements.tabExtract : elements.tabCreate;
+    window.marinTabSelect?.(tab, false);
+    onTabShown(tabName, options);
   }
 
   function resolveInitialTab() {
@@ -412,7 +399,7 @@
 
     elements.create.filenameFields.hidden = false;
     elements.create.zipName.readOnly = true;
-    elements.create.zipNameHelp.textContent = "Generated from the file name fields shown above.";
+    elements.create.zipNameHelp.textContent = marinText("form.zipName.generated");
 
     for (const key of FILENAME_PARAM_KEYS) {
       const isActive = activeKeys.includes(key);
@@ -449,11 +436,11 @@
     const passwordsMatch = password === confirmation;
     const canCreate = hasFiles && hasZipName && passwordLongEnough && passwordsMatch && !state.create.isBusy && Boolean(window.zip);
 
-    ui.passwordConfirm.setCustomValidity(passwordsMatch ? "" : "Passwords must match.");
-    ui.password.setCustomValidity(passwordLongEnough || !password ? "" : `Must be at least ${PASSWORD_MIN_LENGTH} characters.`);
+    ui.passwordConfirm.setCustomValidity(passwordsMatch ? "" : marinText("error.passwordsMatch"));
+    ui.password.setCustomValidity(passwordLongEnough || !password ? "" : marinText("error.passwordShort", { min: PASSWORD_MIN_LENGTH }));
     ui.passwordHelp.textContent = passwordsMatch
-      ? `Must be at least ${PASSWORD_MIN_LENGTH} characters. Passwords are not stored by this page.`
-      : "Passwords must match.";
+      ? marinText("form.password.help", { min: PASSWORD_MIN_LENGTH })
+      : marinText("error.passwordsMatch");
     ui.passwordHelp.classList.toggle("app-error", !passwordsMatch);
 
     const isCompleteMatch = passwordLongEnough && passwordsMatch && Boolean(password) && Boolean(confirmation);
@@ -500,7 +487,7 @@
     const totalBytes = getCreateTotalBytes();
     ui.fileList.innerHTML = "";
     ui.emptyFiles.hidden = state.create.items.length > 0;
-    ui.selectedCount.textContent = `${state.create.items.length.toLocaleString()} ${pluralize("file", state.create.items.length)}`;
+    ui.selectedCount.textContent = marinText("page.fileCount", { count: state.create.items.length });
     ui.selectedSize.textContent = formatBytes(totalBytes);
     ui.largeFileWarning.hidden = totalBytes < CREATE_LARGE_FILE_WARNING_BYTES;
 
@@ -523,9 +510,9 @@
       remove.type = "button";
       remove.className = "action-button zip-remove-file";
       remove.dataset.icon = "x";
-      remove.title = "Remove";
+      remove.title = marinText("action.remove");
       remove.disabled = state.create.isBusy;
-      remove.setAttribute("aria-label", `Remove ${item.path}`);
+      remove.setAttribute("aria-label", marinText("action.removeItem", { item: item.path }));
       remove.addEventListener("click", () => removeCreateFile(item.id));
 
       row.append(name, meta, remove);
@@ -561,9 +548,9 @@
 
     renderCreateFiles();
     if (addedCount) {
-      setStatus(`Added ${addedCount.toLocaleString()} ${pluralize("file", addedCount)}.`, "success");
+      setStatus(marinText("status.added", { count: addedCount }), "success");
     } else {
-      setStatus("Those files were already selected.", "warning");
+      setStatus(marinText("status.alreadyAdded"), "warning");
     }
   }
 
@@ -571,14 +558,14 @@
     state.create.items = state.create.items.filter((item) => item.id !== id);
     revokeCreateDownloadUrl();
     renderCreateFiles();
-    setStatus("File removed.", "info");
+    setStatus(marinText("status.fileRemoved"), "info");
   }
 
   function clearCreateFiles() {
     state.create.items = [];
     revokeCreateDownloadUrl();
     renderCreateFiles();
-    setStatus("File list cleared.", "info");
+    setStatus(marinText("status.filesCleared"), "info");
   }
 
   function filesFromInput(fileList) {
@@ -636,7 +623,7 @@
 
   function generatePassword(length = 24) {
     if (!globalThis.crypto?.getRandomValues) {
-      throw new Error("This browser does not provide crypto.getRandomValues().");
+      throw new Error(marinText("error.noRandom"));
     }
     const randomValues = new Uint32Array(length);
     globalThis.crypto.getRandomValues(randomValues);
@@ -648,7 +635,7 @@
     const ui = elements.create;
 
     if (!window.zip) {
-      setStatus("zip.js did not load. Check assets/vendor/zip.js/zip-native.min.js.", "danger");
+      setStatus(marinText("error.zipLibrary"), "danger");
       return;
     }
 
@@ -671,8 +658,8 @@
     state.create.isBusy = true;
     state.create.abortController = new AbortController();
     ui.progressWrap.hidden = false;
-    updateProgressBar(ui.progress, ui.progressText, 0, totalBytes, "Preparing ZIP...");
-    setStatus("Creating encrypted ZIP...", "info");
+    updateProgressBar(ui.progress, ui.progressText, 0, totalBytes, marinText("status.preparingZip"));
+    setStatus(marinText("status.creating"), "info");
     renderCreateFiles();
 
     try {
@@ -696,16 +683,16 @@
           onprogress(index, max) {
             const currentMax = max || fileSize || 1;
             const currentValue = Math.min(index || 0, currentMax);
-            updateProgressBar(ui.progress, ui.progressText, completedBytes + currentValue, Math.max(totalBytes, 1), `Encrypting ${entryName}`);
+            updateProgressBar(ui.progress, ui.progressText, completedBytes + currentValue, Math.max(totalBytes, 1), marinText("status.encrypting", { name: entryName }));
           }
         });
 
         completedBytes += fileSize;
-        updateProgressBar(ui.progress, ui.progressText, completedBytes, Math.max(totalBytes, 1), `Encrypted ${entryName}`);
+        updateProgressBar(ui.progress, ui.progressText, completedBytes, Math.max(totalBytes, 1), marinText("status.encrypted", { name: entryName }));
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
 
-      updateProgressBar(ui.progress, ui.progressText, Math.max(totalBytes, 1), Math.max(totalBytes, 1), "Finalizing ZIP...");
+      updateProgressBar(ui.progress, ui.progressText, Math.max(totalBytes, 1), Math.max(totalBytes, 1), marinText("status.finalizing"));
       const blob = await writer.close();
       writer = null;
 
@@ -715,10 +702,10 @@
       ui.downloadLink.download = zipFileName;
       ui.downloadLink.hidden = false;
       triggerDownload(state.create.downloadUrl, zipFileName);
-      setStatus(`Encrypted ZIP created and download started: ${zipFileName} (${formatBytes(blob.size)}).`, "success");
+      setStatus(marinText("status.created", { name: zipFileName, size: formatBytes(blob.size) }), "success");
     } catch (error) {
       const wasCancelled = state.create.abortController?.signal.aborted || error?.name === "AbortError";
-      setStatus(wasCancelled ? "ZIP creation cancelled." : `Could not create ZIP: ${error?.message || error}`, wasCancelled ? "warning" : "danger");
+      setStatus(wasCancelled ? marinText("status.createCanceled") : marinText("error.create", { message: error?.message || String(error) }), wasCancelled ? "warning" : "danger");
     } finally {
       state.create.isBusy = false;
       state.create.abortController = null;
@@ -760,7 +747,7 @@
         ui.password.value = password;
         ui.passwordConfirm.value = password;
         updateCreateValidation();
-        setStatus("Password generated. Copy it to a secure location before sharing the ZIP.", "warning");
+        setStatus(marinText("status.passwordGenerated"), "warning");
         ui.password.focus();
         ui.password.select();
       } catch (error) {
@@ -771,8 +758,8 @@
     setupPasswordToggle(
       ui.togglePasswordButton,
       [ui.password, ui.passwordConfirm],
-      "Show passwords",
-      "Hide passwords"
+      "action.showPasswords",
+      "action.hidePasswords"
     );
 
     [ui.zipName, ui.password, ui.passwordConfirm].forEach((input) => {
@@ -843,8 +830,8 @@
     const file = state.extract.zipFile;
     ui.clearZipButton.disabled = !file || state.extract.isBusy;
     ui.openZipButton.disabled = !file || state.extract.isBusy || !window.zip;
-    ui.selectedFileName.textContent = file ? file.name : "No ZIP selected";
-    ui.selectedFileSize.textContent = file ? formatBytes(file.size) : "0 bytes";
+    ui.selectedFileName.textContent = file ? file.name : marinText("page.extract.noZip");
+    ui.selectedFileSize.textContent = formatBytes(file ? file.size : 0);
     ui.largeFileWarning.hidden = !file || file.size < EXTRACT_LARGE_FILE_WARNING_BYTES;
     ui.zipDetails.hidden = !file;
     ui.zipDetailName.textContent = file ? file.name : "";
@@ -864,7 +851,7 @@
   function updateExtractSelectionControls() {
     const ui = elements.extract;
     const selectedCount = state.extract.selectedIds.size;
-    ui.selectedCount.textContent = `${selectedCount} selected`;
+    ui.selectedCount.textContent = marinText("page.selectedCount", { count: selectedCount });
     ui.downloadSelectedButton.disabled = selectedCount === 0 || state.extract.isBusy || !window.zip;
     ui.selectAllButton.disabled = state.extract.extractedItems.length === 0 || state.extract.isBusy;
     ui.clearSelectionButton.disabled = selectedCount === 0 || state.extract.isBusy;
@@ -876,7 +863,7 @@
     const items = state.extract.extractedItems;
     ui.resultsCard.hidden = !items.length;
     ui.resultsEmpty.hidden = items.length > 0;
-    ui.extractedCount.textContent = `${items.length} ${pluralize("file", items.length)}`;
+    ui.extractedCount.textContent = marinText("page.fileCount", { count: items.length });
     ui.extractedSize.textContent = formatBytes(items.reduce((sum, item) => sum + item.size, 0));
     ui.resultsBody.textContent = "";
 
@@ -889,7 +876,7 @@
       checkbox.type = "checkbox";
       checkbox.dataset.entryId = item.id;
       checkbox.checked = state.extract.selectedIds.has(item.id);
-      checkbox.setAttribute("aria-label", `Select ${item.originalName}`);
+      checkbox.setAttribute("aria-label", marinText("action.selectItem", { item: item.originalName }));
       selectCell.append(checkbox);
 
       const fileCell = document.createElement("th");
@@ -901,7 +888,7 @@
       if (item.safePath !== item.originalName) {
         const note = document.createElement("div");
         note.className = "unzip-file-path-note";
-        note.textContent = `Safe output path: ${item.safePath}`;
+        note.textContent = marinText("page.results.safePath", { path: item.safePath });
         fileCell.append(note);
       }
 
@@ -916,8 +903,8 @@
       downloadButton.className = "action-button";
       downloadButton.dataset.icon = "download";
       downloadButton.dataset.downloadEntry = item.id;
-      downloadButton.setAttribute("aria-label", `Download ${item.originalName || item.safePath}`);
-      downloadButton.title = "Download";
+      downloadButton.setAttribute("aria-label", marinText("action.downloadItem", { item: item.originalName || item.safePath }));
+      downloadButton.title = marinText("action.download");
       downloadCell.append(downloadButton);
 
       row.append(selectCell, fileCell, sizeCell, downloadCell);
@@ -932,12 +919,12 @@
     clearExtractedItems();
 
     if (!isLikelyZipFile(file)) {
-      setStatus("The selected file does not look like a ZIP file. Select a .zip file and try again.", "error");
+      setStatus(marinText("error.notZip"), "error");
       state.extract.zipFile = null;
     } else {
       state.extract.zipFile = file;
       elements.extract.outputZipName.value = makeDefaultOutputZipName(file.name);
-      setStatus(`Selected ${file.name}. Enter the password if needed, then decrypt and list files.`, "info");
+      setStatus(marinText("status.zipSelected", { name: file.name }), "info");
     }
 
     updateExtractSummary();
@@ -955,33 +942,33 @@
     elements.extract.outputZipName.value = DEFAULT_EXTRACT_ZIP_FILENAME;
     elements.extract.progressWrap.hidden = true;
     elements.extract.progress.value = 0;
-    elements.extract.progressText.textContent = "Waiting to start.";
-    setStatus("ZIP cleared.", "info");
+    elements.extract.progressText.textContent = marinText("status.waiting");
+    setStatus(marinText("status.zipCleared"), "info");
     updateExtractSummary();
     updateExtractResults();
     updateExtractCanOpen();
   }
 
   function handleExtractError(error) {
-    const message = error?.message || String(error || "Unknown error");
+    const message = error?.message || String(error || marinText("error.unknown"));
     const lowerMessage = message.toLowerCase();
     if (lowerMessage.includes("invalid password") || lowerMessage.includes("authentication")) {
-      setStatus("The password did not work for this ZIP file. Check the password and try again.", "error");
-      updateProgressBar(elements.extract.progress, elements.extract.progressText, 0, 100, "Password failed.", false);
+      setStatus(marinText("error.wrongPassword"), "error");
+      updateProgressBar(elements.extract.progress, elements.extract.progressText, 0, 100, marinText("status.passwordFailed"), false);
       return;
     }
     if (lowerMessage.includes("encrypted") && !elements.extract.password.value) {
-      setStatus("This ZIP file is encrypted. Enter the password and try again.", "error");
-      updateProgressBar(elements.extract.progress, elements.extract.progressText, 0, 100, "Password required.", false);
+      setStatus(marinText("error.needPassword"), "error");
+      updateProgressBar(elements.extract.progress, elements.extract.progressText, 0, 100, marinText("status.passwordRequired"), false);
       return;
     }
     if (lowerMessage.includes("unsafe filename")) {
-      setStatus("This ZIP file contains an unsafe file path. Marin Zipper stopped before extracting it.", "error");
-      updateProgressBar(elements.extract.progress, elements.extract.progressText, 0, 100, "Unsafe file path found.", false);
+      setStatus(marinText("error.unsafePath"), "error");
+      updateProgressBar(elements.extract.progress, elements.extract.progressText, 0, 100, marinText("status.unsafeFound"), false);
       return;
     }
-    setStatus(`Could not open this ZIP file: ${message}`, "error");
-    updateProgressBar(elements.extract.progress, elements.extract.progressText, 0, 100, "Extraction failed.", false);
+    setStatus(marinText("error.open", { message }), "error");
+    updateProgressBar(elements.extract.progress, elements.extract.progressText, 0, 100, marinText("status.extractFailed"), false);
   }
 
   async function openZip(event) {
@@ -994,7 +981,7 @@
     clearExtractedItems();
     updateExtractResults();
     updateExtractCanOpen();
-    updateProgressBar(ui.progress, ui.progressText, 0, 100, "Reading ZIP file...", false);
+    updateProgressBar(ui.progress, ui.progressText, 0, 100, marinText("status.reading"), false);
     ui.progressWrap.hidden = false;
     ui.cancelButton.hidden = false;
 
@@ -1006,8 +993,8 @@
       const fileEntries = entries.filter((entry) => !entry.directory);
 
       if (!fileEntries.length) {
-        updateProgressBar(ui.progress, ui.progressText, 100, 100, "No files found.", false);
-        setStatus("This ZIP file does not contain files to extract.", "warning");
+        updateProgressBar(ui.progress, ui.progressText, 100, 100, marinText("status.noFiles"), false);
+        setStatus(marinText("empty.zipEntries"), "warning");
         return;
       }
 
@@ -1028,7 +1015,7 @@
           ui.progressText,
           getOverallProgress(completed, fileEntries.length),
           100,
-          `Extracting ${displayName}...`,
+          marinText("status.extracting", { name: displayName }),
           false
         );
 
@@ -1040,7 +1027,7 @@
             const totalProgress = totalBytes
               ? ((completedBytes + Math.min(loaded, entrySize)) / totalBytes) * 100
               : ((completed + Math.min(loaded / Math.max(entrySize, 1), 1)) / fileEntries.length) * 100;
-            updateProgressBar(ui.progress, ui.progressText, totalProgress, 100, `Extracting ${displayName}...`, false);
+            updateProgressBar(ui.progress, ui.progressText, totalProgress, 100, marinText("status.extracting", { name: displayName }), false);
           }
         });
 
@@ -1058,9 +1045,9 @@
         completedBytes += safeNumber(entry.uncompressedSize || blob.size);
       }
 
-      const countText = `${state.extract.extractedItems.length} ${pluralize("file", state.extract.extractedItems.length)}`;
-      updateProgressBar(ui.progress, ui.progressText, 100, 100, `Extracted ${countText}.`, false);
-      setStatus(`Extracted ${countText}.`, "success");
+      const extractedText = marinText("status.extracted", { count: state.extract.extractedItems.length });
+      updateProgressBar(ui.progress, ui.progressText, 100, 100, extractedText, false);
+      setStatus(extractedText, "success");
       updateExtractResults();
       ui.resultsCard.hidden = false;
       const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -1069,8 +1056,8 @@
       clearExtractedItems();
       updateExtractResults();
       if (error?.name === "AbortError") {
-        setStatus("Extraction canceled.", "warning");
-        updateProgressBar(ui.progress, ui.progressText, 0, 100, "Canceled.", false);
+        setStatus(marinText("status.extractCanceled"), "warning");
+        updateProgressBar(ui.progress, ui.progressText, 0, 100, marinText("status.canceled"), false);
       } else {
         handleExtractError(error);
       }
@@ -1099,7 +1086,7 @@
     state.extract.isBusy = true;
     updateExtractCanOpen();
     updateExtractSelectionControls();
-    updateProgressBar(ui.progress, ui.progressText, 0, 100, "Creating unencrypted ZIP...", false);
+    updateProgressBar(ui.progress, ui.progressText, 0, 100, marinText("status.creatingPlain"), false);
     ui.progressWrap.hidden = false;
 
     let writer;
@@ -1115,7 +1102,7 @@
               ui.progressText,
               getOverallProgress(completed, selectedItems.length),
               100,
-              `Adding ${item.originalName}...`,
+              marinText("status.adding", { name: item.originalName }),
               false
             );
           }
@@ -1126,7 +1113,7 @@
           ui.progressText,
           getOverallProgress(completed, selectedItems.length),
           100,
-          `Added ${completed} of ${selectedItems.length} files...`,
+          marinText("status.addedOf", { done: completed, count: selectedItems.length }),
           false
         );
       }
@@ -1135,9 +1122,9 @@
       const filename = sanitizeZipFileName(ui.outputZipName.value || DEFAULT_EXTRACT_ZIP_FILENAME, DEFAULT_EXTRACT_ZIP_FILENAME);
       ui.outputZipName.value = filename;
       marinDownload({ content: zipBlob, name: filename });
-      setStatus(`Created and downloaded ${filename}.`, "success");
+      setStatus(marinText("status.downloadedZip", { name: filename }), "success");
     } catch (error) {
-      setStatus(`Could not create the unencrypted ZIP: ${error?.message || error}`, "error");
+      setStatus(marinText("error.createPlain", { message: error?.message || String(error) }), "error");
     } finally {
       if (writer) {
         try {
@@ -1178,8 +1165,8 @@
     setupPasswordToggle(
       ui.togglePasswordButton,
       [ui.password],
-      "Show password",
-      "Hide password"
+      "action.showPassword",
+      "action.hidePassword"
     );
 
     ui.form.addEventListener("submit", openZip);
@@ -1217,7 +1204,7 @@
       const item = state.extract.extractedItems.find((entry) => entry.id === button.dataset.downloadEntry);
       if (!item) return;
       marinDownload({ content: item.blob, name: item.downloadName });
-      setStatus(`Downloaded ${item.downloadName}.`, "success");
+      setStatus(marinText("status.downloadedFile", { name: item.downloadName }), "success");
     });
   }
 
@@ -1271,7 +1258,7 @@
         const droppedFiles = await filesFromDrop(event.dataTransfer);
         addCreateFiles(droppedFiles);
       } catch (error) {
-        setStatus(`Could not read dropped files: ${error?.message || error}`, "danger");
+        setStatus(marinText("error.drop", { message: error?.message || String(error) }), "danger");
       }
     });
 
@@ -1284,8 +1271,9 @@
   }
 
   function setupTabs() {
-    elements.tabCreate.addEventListener("click", () => switchTab("create"));
-    elements.tabExtract.addEventListener("click", () => switchTab("extract"));
+    elements.startSection.addEventListener("marin-tab", (event) => {
+      if (event.detail?.list === "zip-mode") onTabShown(event.detail.tab);
+    });
 
     window.addEventListener("hashchange", () => {
       const hash = window.location.hash.slice(1).toLowerCase();
@@ -1314,7 +1302,7 @@
     switchTab(resolveInitialTab(), { updateUrl: false });
 
     if (!window.zip) {
-      setStatus("zip.js did not load. The ZIP tool is unavailable until the script path is fixed.", "danger");
+      setStatus(marinText("error.zipLibrary"), "danger");
     }
   }
 

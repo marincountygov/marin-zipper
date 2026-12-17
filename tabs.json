@@ -1,0 +1,14 @@
+{
+  "$schema": "vendor/marinos/tabs.schema.json",
+  "schemaVersion": "1.0.0",
+  "lists": [
+    {
+      "id": "zip-mode",
+      "label": "tabs.zipMode",
+      "tabs": [
+        { "id": "create", "text": "tabs.create" },
+        { "id": "extract", "text": "tabs.extract" }
+      ]
+    }
+  ]
+}

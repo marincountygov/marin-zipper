@@ -11,7 +11,8 @@ Browser-only MarinOS tool for creating AES-encrypted ZIP files and extracting or
 
 ## Local conventions
 
-- Keep both **Create ZIP** (`#panel-create`) and **Extract ZIP** (`#panel-extract`) inside `#start` using the shell's `.tab-list` / `.tab-button` (`role="tablist"`) pattern.
+- Keep both **Create ZIP** (`#panel-create`) and **Extract ZIP** (`#panel-extract`) inside `#start`. The tab list comes from `tabs.json`: the shell switches panels and sends `marin-tab`, which `assets/app.js` listens for.
+- Every word a person sees is in `text.json`, never typed into `index.html` or `assets/app.js`. Change wording there, then run `python3 vendor/marinos/build-text.py .`; in the script use `marinText(key, values)`.
 - Preserve `marinUpload` on Extract ZIP (`overlay: false` so it coordinates cleanly with Create ZIP's directory-walking drop handler) and `marinDownload` for extracted downloads.
 - Run `bash scripts/check.sh` after changes (and `--browser` or `--browser-in-memory` when Playwright is available).
 
