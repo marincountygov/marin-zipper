@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/marincountygov/marin-ui/blob/main/schemas/form.schema.json",
-  "title": "MarinOS form (draft)",
-  "description": "DRAFT: the fields of an app's form, in form.json. The App Shell's form renderer and the rest of this schema are finished in step 3 of marin-app-shell/plans/TEXT-SCHEMA-PLAN.md, from what Meeting Meter and QR need; until then no app uses it. Each field names text keys for its label, help line and error lines, never the words.",
+  "title": "MarinOS form fields",
+  "description": "An app's form fields, in form.json. Each form is a group of fields drawn in one place: the App Shell's build-text.py draws a group between <!-- BEGIN generated form: group-id --> and <!-- END generated form -->, each field as a label, its control, a help line, more help behind a button and an error line, with the classes and 24px targets in Marin UI. The page keeps its own <form> element, headings and layout around the group. Every word comes from a word list by key, so fields are translated with the rest. A field id is the control's id on the page, so it is unique across all groups. Fields that a script adds and removes (a row per person) are not here; they take their words from text.json.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -14,7 +14,7 @@
       "type": "string"
     },
     "schemaVersion": {
-      "const": "0.1.0"
+      "const": "1.0.0"
     },
     "forms": {
       "type": "array",
@@ -29,10 +29,15 @@
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
     },
+    "labelKey": {
+      "type": "string",
+      "pattern": "^form(\\.[a-z][a-zA-Z0-9]*)+\\.label$",
+      "description": "a form.*.label key in a word list: short, sentence case, no period"
+    },
     "textKey": {
       "type": "string",
-      "pattern": "^(form|action|error)(\\.[a-z][a-zA-Z0-9]*)+$",
-      "description": "a key in the app's text.json"
+      "pattern": "^form(\\.[a-z][a-zA-Z0-9]*)+$",
+      "description": "a form.* key in a word list"
     },
     "form": {
       "type": "object",
@@ -43,13 +48,8 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "$ref": "#/$defs/id"
-        },
-        "legend": {
-          "$ref": "#/$defs/textKey"
-        },
-        "submit": {
-          "$ref": "#/$defs/textKey"
+          "$ref": "#/$defs/id",
+          "description": "names the place the group is drawn: <!-- BEGIN generated form: id -->"
         },
         "fields": {
           "type": "array",
@@ -70,7 +70,8 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "the control's id and name; a radio group's choices are {id}-{value}"
         },
         "type": {
           "enum": [
@@ -81,6 +82,8 @@
             "tel",
             "date",
             "time",
+            "range",
+            "file",
             "select",
             "radio",
             "checkbox",
@@ -88,13 +91,42 @@
           ]
         },
         "label": {
-          "$ref": "#/$defs/textKey"
+          "$ref": "#/$defs/labelKey",
+          "description": "the field's name; a radio group's legend"
         },
         "help": {
-          "$ref": "#/$defs/textKey"
+          "$ref": "#/$defs/textKey",
+          "description": "a short line under the label, always shown and read with the field"
+        },
+        "more": {
+          "$ref": "#/$defs/textKey",
+          "description": "longer help behind an info button beside the label (aria-expanded), for a reader who wants it"
+        },
+        "placeholder": {
+          "$ref": "#/$defs/textKey",
+          "description": "an example in the empty field; never the only place an instruction is"
         },
         "required": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "the label shows the shell's form.required mark and the control is required"
+        },
+        "error": {
+          "type": "boolean",
+          "description": "the app shows an error line under this field ({id}-error), with marinFieldError"
+        },
+        "value": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "the starting value: a number, the chosen choice's value, or true for a checked box"
         },
         "min": {
           "type": "number"
@@ -103,18 +135,43 @@
           "type": "number"
         },
         "step": {
-          "type": "number"
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "a whole step gives a phone's number keys; a part step gives the decimal keys"
         },
         "maxLength": {
           "type": "integer",
           "minimum": 1
         },
         "autocomplete": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[a-z-]+( [a-z-]+)*$"
+        },
+        "accept": {
+          "type": "string",
+          "minLength": 1,
+          "description": "file only: the types it takes (image/png,image/jpeg)"
+        },
+        "ends": {
+          "type": "object",
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "min": {
+              "$ref": "#/$defs/textKey"
+            },
+            "max": {
+              "$ref": "#/$defs/textKey"
+            }
+          },
+          "description": "range only: the words under each end of the slider"
         },
         "choices": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 2,
           "items": {
             "type": "object",
             "required": [
@@ -124,24 +181,103 @@
             "additionalProperties": false,
             "properties": {
               "value": {
-                "type": "string"
+                "$ref": "#/$defs/id"
               },
               "label": {
-                "$ref": "#/$defs/textKey"
+                "$ref": "#/$defs/labelKey"
               }
             }
+          },
+          "description": "select and radio only, in the order they show"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "select",
+                  "radio"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "choices"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "choices"
+              ]
+            },
+            "description": "only a select or radio group has choices"
           }
         },
-        "errors": {
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^(required|min|max|format|tooLong)$": {
-              "$ref": "#/$defs/textKey"
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "range"
+              }
             }
+          },
+          "then": {
+            "required": [
+              "min",
+              "max"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "ends"
+              ]
+            },
+            "description": "only a range has ends"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "file"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "accept"
+              ]
+            },
+            "description": "only a file field has accept"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "radio",
+                  "checkbox"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "more"
+              ]
+            },
+            "description": "a radio group or checkbox has no info button: use help"
           }
         }
-      }
+      ]
     }
   }
 }

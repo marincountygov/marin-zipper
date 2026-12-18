@@ -8,7 +8,7 @@
 Every word a person sees comes from the shell's word list, the app's `text.json`, the app's data or a schema file the
 shell draws from (marin-digital-standards product-design/schema-first.md). This finds:
   - visible text in an HTML page outside generated blocks (`<!-- BEGIN generated ... -->`), and the words in its
-    `aria-label`, `title`, `alt` and `placeholder` attributes. An element with `data-text="key"` (or an attribute
+    `aria-label`, `title`, `alt`, `placeholder` and `item` (on <marin-actions>) attributes. An element with `data-text="key"` (or an attribute
     with `data-text-aria-label="key"` and the like) is filled by build-text.py and is not listed.
   - a sentence-like string in the app's own JavaScript (a capital letter and a word, or words that end in . ? ! or …).
     Strings compared with `===`, `case` or `.includes(` and the like, `console` lines and thrown errors (a `DOMException`
@@ -38,7 +38,7 @@ SKIP = {"vendor", "node_modules", "tests", "archive", "learning", "packages", "d
 HERE = Path(__file__).resolve().parent
 BASELINE = "text-baseline.json"
 ALLOW = "text-audit: allow"
-VISIBLE_ATTRS = ("aria-label", "title", "alt", "placeholder")
+VISIBLE_ATTRS = ("aria-label", "title", "alt", "placeholder", "item")
 # Elements whose content is not shown as words, or is drawn from data the audit does not own.
 HIDDEN_ELEMENTS = {"script", "style", "svg", "head", "title", "code", "pre", "kbd", "samp", "math"}
 KEYS = {"Escape", "Enter", "Tab", "Home", "End", "Space", "Backspace", "Delete", "PageUp", "PageDown",
@@ -61,6 +61,10 @@ def is_sentence_like(text: str) -> bool:
     text = re.sub(r"\$\{[^}]*\}|\{[a-z][A-Za-z]*\}|\{…\}", "§", text).strip()
     if not WORD.search(text) or text in KEYS or CAMEL.match(text):
         return False
+    # A sentence of four or more words is words a person reads, even with an example address or color in it
+    # ("Enter a full web address, such as https://www.marincounty.gov/.").
+    if re.fullmatch(r"[A-Z][a-z']+(?: [^ ]+){3,}[.?!…]", text) and len(re.findall(r"\b[a-z]{2,}\b", text)) >= 3:
+        return True
     if re.search(r"[=<>{}\[\]#@\\]|^\.|https?:|^[\w.-]+\.(?:js|css|json|html|py|md|svg|png)$|^[a-z]+[-_][a-z_-]+$", text):
         return False
     if re.fullmatch(r"[A-Z][A-Z0-9_]+", text) or "/" in text and " " not in text:
@@ -210,7 +214,7 @@ def _unescape(value: str) -> str:
     return re.sub(r"\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1) or m.group(2), 16)), value).replace("\\'", "'").replace('\\"', '"')
 
 
-DEV_BEFORE = re.compile(r"(?:console\.\w+|new Error|Error|TypeError|RangeError|DOMException|componentWarning|warn)\s*\([^)]*$|"
+DEV_BEFORE = re.compile(r"(?:console\.\w+|\bnew Error|\bError|\bTypeError|\bRangeError|\bDOMException|\bcomponentWarning|\bwarn)\s*\([^)]*$|"
                         r"(?:===|!==|==|!=|\bcase)\s*$|\bkey\s*$|addEventListener\(\s*$|dispatchEvent\(new \w+\(\s*$|"
                         r"\.(?:includes|indexOf|lastIndexOf|startsWith|endsWith)\(\s*$|"
                         r"\bcode\s*$|\btype\s*[:=]\s*$|(?:querySelector(?:All)?|closest|matches|getAttribute|setAttribute|"

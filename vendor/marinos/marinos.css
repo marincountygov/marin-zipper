@@ -1290,6 +1290,163 @@ a.app-title-row {
   font-size: 0.9375rem;
 }
 
+/* Fields the App Shell draws from form.json (build-text.py). A field is .app-field: its label, control, help line
+   (.app-help-text), more help behind an info button (.app-field__more), and its error line (.app-error). */
+.app-field > label,
+.app-field__head > label,
+.app-choices > legend {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 700;
+}
+
+.app-field > input,
+.app-field > select,
+.app-field > textarea {
+  margin-bottom: 0;
+}
+
+.app-field > .app-help-text,
+.app-field > .app-error {
+  margin: 0.35rem 0 0;
+}
+
+.app-field__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.app-field__head > label {
+  margin-bottom: 0;
+}
+
+.app-field__head + input,
+.app-field__head + select,
+.app-field__head + textarea {
+  margin-top: 0.35rem;
+}
+
+/* The info button: a 26px round button beside the label (WCAG 2.5.8 needs 24px). */
+.app-field__more {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 1.625rem;
+  min-height: 1.625rem;
+  margin: 0;
+  padding: 0.3rem;
+  border: 1px solid var(--app-control-border);
+  border-radius: 50%;
+  background: var(--app-surface);
+  color: var(--app-muted);
+  box-shadow: none;
+  line-height: 1;
+}
+
+.app-field__more:hover,
+.app-field__more:focus-visible,
+.app-field__more[aria-expanded="true"] {
+  border-color: var(--app-accent);
+  background: color-mix(in srgb, var(--app-accent) 10%, var(--app-surface));
+  color: var(--app-accent);
+}
+
+.app-field__more svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+}
+
+.app-field__more-panel {
+  margin-top: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--pico-border-radius);
+  background: var(--app-surface);
+  color: var(--app-muted);
+  font-size: 0.9375rem;
+}
+
+.app-field__more-panel[hidden] {
+  display: none;
+}
+
+.app-field__more-panel p {
+  margin: 0;
+}
+
+/* A radio group: its label is the legend, and each choice is a box that is wholly the target. */
+.app-choices {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.app-choices__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.app-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 10rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--app-control-border);
+  border-radius: var(--pico-border-radius);
+  background: var(--app-bg-soft);
+  cursor: pointer;
+}
+
+.app-choice:has(input:checked) {
+  border-color: var(--app-accent);
+  background: color-mix(in srgb, var(--app-accent) 10%, var(--app-surface));
+}
+
+.app-choice input,
+.app-check input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+/* A single checkbox: the box and its words are one target. */
+.app-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  min-height: 1.5rem;
+  margin: 0;
+  font-weight: 700;
+}
+
+.app-check input {
+  margin-top: 0.2rem;
+}
+
+/* A slider's words under each end. */
+.app-range__ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  color: var(--app-muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 720px) {
+  .app-choices__list {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}
+
 .doc-updated {
   margin: 0.5rem 0 0;
   color: var(--app-muted);
@@ -3616,7 +3773,7 @@ a.tab-button {
   stroke-linejoin: round;
 }
 
-/* Marin App Shell 3.19.1: component integration only.
+/* Marin App Shell 3.20.0: component integration only.
    General visual rules come from the locked, unmodified Marin UI input. */
 marin-os-banner,
 marin-app-header,

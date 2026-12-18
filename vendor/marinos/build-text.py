@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""Fill an app's pages with words from its word lists, and draw its tab lists.
+"""Fill an app's pages with words from its word lists, and draw its tab lists and form fields.
 
-    python3 vendor/marinos/build-text.py .            # write the words and tabs into the app's pages
+    python3 vendor/marinos/build-text.py .            # write the words, tabs and fields into the app's pages
     python3 vendor/marinos/build-text.py . --check    # change nothing; exit 1 when a list has a problem or a page is out of date
 
 Every word a person sees comes from a word list (marin-digital-standards product-design/schema-first.md): the shell's
 (text.json beside this script) and the app's (text.json next to its page). Both follow Marin UI's text.schema.json, also
 beside this script. In the app's HTML pages this:
   - writes the words for `data-text="key"` into the element, and for `data-text-aria-label`, `data-text-title`,
-    `data-text-alt` and `data-text-placeholder` into those attributes. `{app}` is the name in marin.yml; an element's
-    `data-text-values='{"n": 2}'` gives other slots. The words are in the HTML, so the page reads with no script.
+    `data-text-alt`, `data-text-placeholder` and `data-text-item` (on <marin-actions>) into those attributes. `{app}` is
+    the name in marin.yml; an element's `data-text-values='{"n": 2}'` gives other slots. The words are in the HTML, so the page reads with no script.
   - draws each tab list in tabs.json (tabs.schema.json) between `<!-- BEGIN generated tabs: list-id -->` and
     `<!-- END generated tabs -->`.
+  - draws each group of fields in form.json (form.schema.json) between `<!-- BEGIN generated form: group-id -->` and
+    `<!-- END generated form -->`: label, control, help line, more help behind an info button, and error line.
   - writes the app's word list, for marinText, between `<!-- BEGIN generated text ... -->` and `<!-- END generated text -->`
     in the page's head, as `<script type="application/json" id="marin-text">`. An app with no text.json needs no block.
 It checks what the schema cannot: an app key that changes a shell key the shell does not let it change, sentence case on
-labels, tabs and buttons, a key a page or a tab list names that no list has, a tab with no panel, and a translation
+labels, tabs and buttons, a key a page, a tab list or a form names that no list has, a tab with no panel, a field id used
+twice, a group of fields drawn on no page or twice on one, and a translation
 (text.es.json) with a key the English list lacks or misses, or with other slots. It lists translated keys whose English
 changed since the translation was made. Uses only the Python standard library, so an app's check needs nothing installed.
 """
@@ -42,7 +45,7 @@ def schema_path(name: str) -> Path | None:
     return next((c for c in (HERE / name, HERE.parent / "vendor/marin-ui" / name) if c.is_file()), None)
 
 
-ATTRIBUTES = ("aria-label", "title", "alt", "placeholder")
+ATTRIBUTES = ("aria-label", "title", "alt", "placeholder", "item")
 LABEL_KEY = re.compile(r"^(tabs|action)\.|^form(\.[a-zA-Z0-9]+)*\.(label|legend|button)$")
 SLOT = re.compile(r"\{([a-zA-Z][a-zA-Z0-9]*)\}")
 PLURAL_FORMS = ("zero", "one", "two", "few", "many", "other")
@@ -54,6 +57,11 @@ TEXT_BEGIN = re.compile(r"^([ \t]*)<!-- BEGIN generated text[^>]*-->[ \t]*\n", r
 TEXT_END = re.compile(r"^[ \t]*<!-- END generated text -->", re.M)
 TABS_BEGIN = re.compile(r"^([ \t]*)<!-- BEGIN generated tabs: ([a-z0-9-]+) -->[ \t]*\n", re.M)
 TABS_END = re.compile(r"^[ \t]*<!-- END generated tabs -->", re.M)
+FORM_BEGIN = re.compile(r"^([ \t]*)<!-- BEGIN generated form: ([a-z0-9-]+) -->[ \t]*\n", re.M)
+FORM_END = re.compile(r"^[ \t]*<!-- END generated form -->", re.M)
+# Lucide "info", drawn into the page so the info button shows with no script.
+INFO_ICON = ('<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+             'stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>')
 
 
 def _validator():
@@ -197,18 +205,122 @@ def read_tabs(app: Path, merged: dict) -> tuple[dict, list[str]]:
     return lists, problems
 
 
-def form_problems(app: Path, merged: dict) -> list[str]:
+def read_forms(app: Path, merged: dict) -> tuple[dict, list[str]]:
+    """The groups of fields in form.json by id, and problems."""
     path = app / "form.json"
     if not path.is_file():
-        return []
+        return {}, []
     problems: list[str] = []
     data = read_json(path, problems, "form.json")
     if data is None:
-        return problems
+        return {}, problems
     problems += schema_problems(data, "form.schema.json", "form.json")
-    keys = re.findall(r'"((?:form|action|error)(?:\.[a-zA-Z0-9]+)+)"', json.dumps(data))
+    if problems:
+        return {}, problems
+    keys = re.findall(r'"(form(?:\.[a-zA-Z0-9]+)+)"', json.dumps(data))
     problems += [f"form.json names \"{k}\", which is in no word list" for k in sorted(set(keys)) if k not in merged]
-    return problems
+    groups: dict = {}
+    ids: list[str] = []
+    for group in data["forms"]:
+        if group["id"] in groups:
+            problems.append(f"form.json: the group id \"{group['id']}\" is used more than once")
+        groups[group["id"]] = group
+        for field in group["fields"]:
+            ids.append(field["id"])
+            if "value" in field and field["type"] in ("select", "radio") and field["value"] not in [c["value"] for c in field["choices"]]:
+                problems.append(f"form.json: {field['id']} starts on \"{field['value']}\", which is not one of its choices")
+    for value in sorted({v for v in ids if ids.count(v) > 1}):
+        problems.append(f"form.json: the field id \"{value}\" is used more than once (a field id is the control's id on the page)")
+    return groups, problems
+
+
+def draw_field(field: dict, merged: dict, app: str, indent: str) -> str:
+    """One field from form.json as HTML: the classes are Marin UI's (.app-field and its parts)."""
+    def words(key: str, values: dict | None = None) -> str:
+        return html.escape(words_for(merged, key, {"app": app, **(values or {})}) or key, quote=False)
+
+    def attr(value) -> str:
+        return html.escape(str(value), quote=True)
+
+    fid, kind = field["id"], field["type"]
+    label = words(field["label"])
+    required = f' <span class="app-required" aria-hidden="true">{words("form.required")}</span>' if field.get("required") else ""
+    described = [f"{fid}-help"] if field.get("help") else []
+    described += [f"{fid}-error"] if field.get("error") else []
+    common = f' aria-describedby="{" ".join(described)}"' if described else ""
+    common += " required" if field.get("required") else ""
+    lines: list[str] = []
+    inner = indent + "  "
+
+    def number(value) -> str:
+        return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
+
+    if kind == "radio":
+        lines.append(f'{indent}<fieldset class="app-field app-choices" data-field="{fid}"{common.replace(" required", "")}>')
+        lines.append(f"{inner}<legend>{label}{required}</legend>")
+        lines.append(f'{inner}<div class="app-choices__list">')
+        chosen = field.get("value", field["choices"][0]["value"])
+        for choice in field["choices"]:
+            cid = f'{fid}-{choice["value"]}'
+            on = " checked" if choice["value"] == chosen else ""
+            need = " required" if field.get("required") else ""
+            lines.append(f'{inner}  <label class="app-choice" for="{cid}"><input id="{cid}" name="{fid}" type="radio" value="{attr(choice["value"])}"{on}{need}> '
+                         f'<span>{words(choice["label"])}</span></label>')
+        lines.append(f"{inner}</div>")
+    elif kind == "checkbox":
+        on = " checked" if field.get("value") is True else ""
+        lines.append(f'{indent}<div class="app-field" data-field="{fid}">')
+        lines.append(f'{inner}<label class="app-check" for="{fid}"><input id="{fid}" name="{fid}" type="checkbox"{on}{common}> <span>{label}{required}</span></label>')
+    else:
+        lines.append(f'{indent}<div class="app-field" data-field="{fid}">')
+        if field.get("more"):
+            name = words("action.moreAbout", {"label": words_for(merged, field["label"], {"app": app}) or ""})
+            lines.append(f'{inner}<div class="app-field__head">')
+            lines.append(f'{inner}  <label for="{fid}">{label}{required}</label>')
+            lines.append(f'{inner}  <button type="button" class="app-field__more" aria-expanded="false" aria-controls="{fid}-more" '
+                         f'aria-label="{attr(html.unescape(name))}" title="{attr(html.unescape(name))}" data-field-more>{INFO_ICON}</button>')
+            lines.append(f"{inner}</div>")
+        else:
+            lines.append(f'{inner}<label for="{fid}">{label}{required}</label>')
+        extra = ""
+        for name in ("min", "max", "step"):
+            if name in field:
+                extra += f' {name}="{number(field[name])}"'
+        if "maxLength" in field:
+            extra += f' maxlength="{field["maxLength"]}"'
+        if field.get("autocomplete"):
+            extra += f' autocomplete="{attr(field["autocomplete"])}"'
+        if field.get("accept"):
+            extra += f' accept="{attr(field["accept"])}"'
+        if field.get("placeholder"):
+            extra += f' placeholder="{attr(html.unescape(words(field["placeholder"])))}"'
+        if kind == "number":
+            step = field.get("step", 1)
+            extra += ' inputmode="numeric"' if float(step).is_integer() and field.get("min", 0) >= 0 else ' inputmode="decimal"'
+        if kind in ("url", "email"):
+            extra += ' autocapitalize="none" spellcheck="false"'
+        if kind == "select":
+            chosen = field.get("value")
+            lines.append(f'{inner}<select id="{fid}" name="{fid}"{extra}{common}>')
+            for choice in field["choices"]:
+                on = " selected" if choice["value"] == chosen else ""
+                lines.append(f'{inner}  <option value="{attr(choice["value"])}"{on}>{words(choice["label"])}</option>')
+            lines.append(f"{inner}</select>")
+        elif kind == "textarea":
+            lines.append(f'{inner}<textarea id="{fid}" name="{fid}" rows="4"{extra}{common}>{html.escape(str(field.get("value", "")), quote=False)}</textarea>')
+        else:
+            value = f' value="{attr(number(field["value"]))}"' if "value" in field and kind != "file" else ""
+            lines.append(f'{inner}<input id="{fid}" name="{fid}" type="{kind}"{extra}{value}{common}>')
+        if field.get("ends"):
+            lines.append(f'{inner}<div class="app-range__ends" aria-hidden="true"><span>{words(field["ends"]["min"])}</span> <span>{words(field["ends"]["max"])}</span></div>')
+    if field.get("help"):
+        lines.append(f'{inner}<p id="{fid}-help" class="app-help-text">{words(field["help"])}</p>')
+    if field.get("more"):
+        lines.append(f'{inner}<div id="{fid}-more" class="app-field__more-panel" hidden><p>{words(field["more"])}</p></div>')
+    if field.get("error"):
+        lines.append(f'{inner}<p id="{fid}-error" class="app-error" role="alert" hidden></p>')
+    lines.append(f"{indent}</fieldset>" if kind == "radio" else f"{indent}</div>")
+    return "\n".join(lines) + "\n"
 
 
 def app_name(app: Path) -> str:
@@ -246,7 +358,8 @@ def words_for(merged: dict, key: str, values: dict) -> str | None:
 OPEN_TAG = re.compile(r"<([a-zA-Z][a-zA-Z0-9-]*)\b([^<>]*?\sdata-text(?:-[a-z-]+)?=\"[^\"]*\"[^<>]*)>")
 
 
-def fill_page(page: str, merged: dict, app: str, lists: dict, own: dict | None, rel: str) -> tuple[str, list[str]]:
+def fill_page(page: str, merged: dict, app: str, lists: dict, own: dict | None, rel: str, groups: dict | None = None,
+              drawn: list[str] | None = None) -> tuple[str, list[str]]:
     problems: list[str] = []
     out: list[str] = []
     at = 0
@@ -321,6 +434,30 @@ def fill_page(page: str, merged: dict, app: str, lists: dict, own: dict | None, 
     pieces.append(page[at:])
     page = "".join(pieces)
 
+    # Groups of fields.
+    pieces = []
+    at = 0
+    seen: list[str] = []
+    for begin in FORM_BEGIN.finditer(page):
+        end = FORM_END.search(page, begin.end())
+        indent, group_id = begin.group(1), begin.group(2)
+        if end is None:
+            problems.append(f"{rel}: <!-- BEGIN generated form: {group_id} --> has no <!-- END generated form -->")
+            continue
+        group = (groups or {}).get(group_id)
+        if group is None:
+            problems.append(f"{rel}: form.json has no group \"{group_id}\"")
+            continue
+        if group_id in seen:
+            problems.append(f"{rel}: the group \"{group_id}\" is drawn twice, so its ids are on the page twice")
+        seen.append(group_id)
+        pieces += [page[at:begin.end()], "".join(draw_field(field, merged, app, indent) for field in group["fields"])]
+        at = end.start()
+    pieces.append(page[at:])
+    page = "".join(pieces)
+    if drawn is not None:
+        drawn += seen
+
     # The app's word list, for marinText.
     begin = TEXT_BEGIN.search(page)
     if begin:
@@ -337,7 +474,7 @@ def fill_page(page: str, merged: dict, app: str, lists: dict, own: dict | None, 
             body = {"lang": (own or {}).get("lang", "en"), "text": {k: slim(v) for k, v in (own or {}).get("text", {}).items()}}
             data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
             page = page[:begin.end()] + f'{begin.group(1)}<script type="application/json" id="marin-text">{data}</script>\n' + page[end.start():]
-    elif own and own.get("text") and (" data-text" in page or "generated tabs" in page):
+    elif own and own.get("text") and (" data-text" in page or "generated tabs" in page or "generated form" in page):
         problems.append(f"{rel}: the app has its own text.json but the page has no <!-- BEGIN generated text --> block in its head")
     return page, problems
 
@@ -353,17 +490,19 @@ def run(app: Path, check: bool) -> tuple[list[str], list[str], int]:
     """Problems, notes and how many pages were written (or are out of date, with check)."""
     shell, own, merged, problems, notes = read_lists(app)
     lists, tab_problems = read_tabs(app, merged)
-    problems += tab_problems + form_problems(app, merged)
+    groups, form_problems = read_forms(app, merged)
+    problems += tab_problems + form_problems
     if problems:
         return problems, notes, 0
     changed = 0
     name = app_name(app)
+    drawn: list[str] = []
     for path in pages(app):
         page = path.read_text(encoding="utf-8")
-        if " data-text" not in page and "generated tabs" not in page and "generated text" not in page:
+        if " data-text" not in page and "generated tabs" not in page and "generated text" not in page and "generated form" not in page:
             continue
         rel = path.relative_to(app).as_posix()
-        wanted, found = fill_page(page, merged, name, lists, own, rel)
+        wanted, found = fill_page(page, merged, name, lists, own, rel, groups, drawn)
         problems += found
         if not found and wanted != page:
             changed += 1
@@ -371,6 +510,9 @@ def run(app: Path, check: bool) -> tuple[list[str], list[str], int]:
                 problems.append(f"{rel} does not match the word lists; run python3 vendor/marinos/build-text.py .")
             else:
                 path.write_text(wanted, encoding="utf-8")
+    for group_id in groups:
+        if group_id not in drawn:
+            problems.append(f"form.json: the group \"{group_id}\" is drawn on no page (<!-- BEGIN generated form: {group_id} -->)")
     return problems, notes, changed
 
 
@@ -385,7 +527,7 @@ def main() -> int:
     for line in notes:
         print(f"NOTE: {line}")
     if not problems:
-        print("Words and tabs match the word lists." if args.check else f"Wrote the words and tabs into {changed} page(s).")
+        print("Words, tabs and fields match the word lists." if args.check else f"Wrote the words, tabs and fields into {changed} page(s).")
     return 1 if problems else 0
 
 
