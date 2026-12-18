@@ -292,6 +292,10 @@
     "form.to": "To",
     "form.textToCopy": "Text to copy",
     "form.linkToCopy": "Link to copy",
+    "form.required": {
+      "text": "required",
+      "note": "Beside the label of a field that must be filled (form.json \"required\")."
+    },
     "action.menu": "Menu",
     "action.updateNow": "Update now",
     "action.previousStep": "Previous: {step}",
@@ -325,6 +329,10 @@
     "action.emailPage": "Email a link to this page",
     "action.emailItem": "Email a link to {item}",
     "action.moreShare": "More ways to share",
+    "action.moreAbout": {
+      "text": "More about {label}",
+      "note": "The info button beside a field's label (form.json \"more\"); {label} is the field's label."
+    },
     "action.bookmark": "Bookmark this page",
     "action.print": "Print or save as PDF",
     "action.rss": "RSS feed",

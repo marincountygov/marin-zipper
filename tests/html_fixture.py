@@ -20,7 +20,8 @@ class _Remover(HTMLParser):
     def _removed(self, tag: str, attrs) -> bool:
         values = {name: (value or "").strip().lower() for name, value in attrs}
         if tag == "script":
-            return "scripts" in self.what
+            # The app's word list (<script type="application/json" id="marin-text">) is data the page needs, not code.
+            return "scripts" in self.what and values.get("type") != "application/json"
         if tag == "meta":
             return "csp" in self.what and values.get("http-equiv") == "content-security-policy"
         if tag == "link":

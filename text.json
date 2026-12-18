@@ -65,7 +65,6 @@
     "tabs.zipMode": "ZIP mode",
     "tabs.create": "Create ZIP",
     "tabs.extract": "Extract ZIP",
-    "form.required": "required",
     "form.files.label": "Choose files to add",
     "form.folder.label": "Choose a folder to add",
     "form.zipFile.label": "Upload a ZIP file",

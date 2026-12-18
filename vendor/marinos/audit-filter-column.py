@@ -61,7 +61,8 @@ def validate(schema: dict, value, root: dict, path: str = "") -> list[str]:
         if "pattern" in schema and not re.search(schema["pattern"], value):
             found.append(f"{where}: \"{value}\" is not allowed here ({schema.get('description', 'wrong format')})")
     if "not" in schema and validate(schema["not"], value, root, path) == []:
-        found.append(f"{where}: \"{value}\" is not allowed here ({schema.get('description', 'wrong wording')})")
+        shown = f"\"{value}\" " if isinstance(value, (str, int, float)) else ""
+        found.append(f"{where}: {shown}is not allowed here ({schema.get('description', 'wrong wording')})")
     if isinstance(value, list):
         if len(value) < schema.get("minItems", 0):
             found.append(f"{where}: needs at least {schema['minItems']} item(s)")

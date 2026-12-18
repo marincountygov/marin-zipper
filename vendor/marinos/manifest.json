@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "name": "Marin App Shell",
-  "shellVersion": "3.19.1",
-  "marinUiVersion": "2.8.1",
+  "shellVersion": "3.20.0",
+  "marinUiVersion": "2.9.0",
   "installPath": "vendor/marinos",
   "fontPathContract": [
     "../fonts/Jost-wght.ttf",
@@ -377,7 +377,7 @@
   "files": {
     "README.md": {
       "bytes": 1606,
-      "sha256": "2ca78bd82674cdfbf46492533c04b1a819d588dbd5795c25dadd3e7f1d495654"
+      "sha256": "be221ee55e04cf916d92d6af9dd8797298220c218b8675db6557a57596e1e745"
     },
     "audit-a11y.py": {
       "bytes": 7416,
@@ -404,8 +404,8 @@
       "sha256": "c539da1dd22e1be1e546f027437447cc6d3966283dad212ea64e395153c73665"
     },
     "audit-filter-column.py": {
-      "bytes": 11301,
-      "sha256": "7eeb58d06c1f3b1aa5b2a225b43a842684e79ccd3fa96d8828521cbdd186d3fa"
+      "bytes": 11376,
+      "sha256": "055c3859acb29e9a4b07b7be04a615fd14b3f1728fc38d114db23e544fcfbd18"
     },
     "audit-footer.py": {
       "bytes": 6796,
@@ -444,8 +444,8 @@
       "sha256": "6f60018a1f339e6b864d1d1ac1fec3c0a1b92b76d1bd638b26beb51f7bc1302b"
     },
     "audit-shared-helpers.py": {
-      "bytes": 3754,
-      "sha256": "efab1285ae085aee08bd82c4641ef4c625eb01f9d8ec1bd92f313359eb7dd477"
+      "bytes": 4127,
+      "sha256": "16c4921fa3c83f29c357bd63b6e022bcd69f89fe86d001f057528ba5d193be5c"
     },
     "audit-slides.py": {
       "bytes": 5981,
@@ -456,12 +456,12 @@
       "sha256": "a83baf2b976682bae4741b8b45996fc235b5ca5f3b2cf6cfa2d6cb804949bdaf"
     },
     "audit-text.py": {
-      "bytes": 19910,
-      "sha256": "9a240d9e700b8629d8a26ea681921b67a7795bd329e384dda75419c8561728f7"
+      "bytes": 20279,
+      "sha256": "b4f8e0a0571a32a5d95f761f11f833c7b5cfe0da487c610bc1c62a84a5c41603"
     },
     "brand-source.json": {
       "bytes": 17571,
-      "sha256": "3cddc5fa046d3d33f6f28895868f3efac58ef09977115fa337eb82402c521904"
+      "sha256": "caaa0c6b7dcded9b2414f0cf70b870fd0e796c662ba5f95d85f097239a512cb3"
     },
     "browser-pwa.py": {
       "bytes": 14486,
@@ -472,8 +472,8 @@
       "sha256": "066f03d2b31ba8a1946cb21962ba1a4d2b68490a7ba1fcd6affedca460cb9c51"
     },
     "build-text.py": {
-      "bytes": 19983,
-      "sha256": "c97ce4d0f0c1fc77f34e7146bdadf5fb18d2cbcc2261adc06a8a7004643f427e"
+      "bytes": 28659,
+      "sha256": "296ff96b22c18bcc28cecbe973aad6cd2189329dae5a4aa7fe6674a6917bc481"
     },
     "card.js": {
       "bytes": 7717,
@@ -492,8 +492,8 @@
       "sha256": "8a4d47f283c2f44b8c5b589bdf5583055ac56ef17a8b51c09d8c72a8b3fcc67d"
     },
     "form.schema.json": {
-      "bytes": 3444,
-      "sha256": "3e903e66ec65838b210943f39e47c9e2f0eae84195a09b8ece8ca35fe2250ba2"
+      "bytes": 7701,
+      "sha256": "d83f725d0259e5fb6f56a4f6c953cb9ef67dcebf831160b0958eaa9e6d0ea9e5"
     },
     "home.schema.json": {
       "bytes": 2783,
@@ -808,16 +808,16 @@
       "sha256": "f8f0fe2b93d58373733ace02c2706054e691201e63946cbe91ada3bb990f575a"
     },
     "marinos.css": {
-      "bytes": 192549,
-      "sha256": "39efc11753dd689a0b12cffcd5c9cd30e6800854454dabc2b1de86b48109e19a"
+      "bytes": 195740,
+      "sha256": "06a7a95baac7f5e825bc60a55eb8a3e278de32d71005f0d7620062d7db43d4ef"
     },
     "marinos.js": {
-      "bytes": 404663,
-      "sha256": "b16ff758b424f2d995ca30174eece891bf3d2a9fed72f76c8fc1899fa759b953"
+      "bytes": 406725,
+      "sha256": "c40b5a42dde461413ff238e8ccca3fabf41caef05a0cc547b5ec7f02b26b01c7"
     },
     "pwa-worker.js": {
       "bytes": 5452,
-      "sha256": "d52d08a21f22a2940a6f0ce8da4f5fd32828821403a7505cc7853352cfba500c"
+      "sha256": "5bcc2af5996307723779433c5a6e6a5a3ebfb1cafa1fccf30cbd03a6f274ccbc"
     },
     "search-sources.schema.json": {
       "bytes": 1759,
@@ -836,8 +836,8 @@
       "sha256": "430379ca8ab25414aa0a7dd8f60f16f4802808142b16ec5e7f56ecff539d79e4"
     },
     "text.json": {
-      "bytes": 21770,
-      "sha256": "fb91e9d4bdc105fbcd9a991f67ffaa7ca23600d620f2bc9c5459eb173efa5edb"
+      "bytes": 22092,
+      "sha256": "546e0888f801178a9c8dc75aee270a9342b6b77e7ff47d63fcd03f970b4aeb65"
     },
     "text.schema.json": {
       "bytes": 6865,

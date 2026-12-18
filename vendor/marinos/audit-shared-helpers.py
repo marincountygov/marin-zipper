@@ -25,6 +25,7 @@ import sys
 SKIP_DIRS = {".git", "node_modules", "vendor", "libs", "lib", "tests", "docs", "archive", "__pycache__"}
 SUFFIXES = {".js", ".html", ".mjs"}
 ALLOW = "marin-shared-helpers: allow"
+GENERATED_FORM = re.compile(r"<!-- BEGIN generated form: [a-z0-9-]+ -->.*?<!-- END generated form -->", re.S)
 RULES = (
     ("copy", re.compile(r"execCommand\(\s*['\"]copy['\"]\s*\)|navigator\.clipboard\.(?:write|writeText)\("), "marinCopyRich / marinCopyText"),
     ("download", re.compile(r"URL\.createObjectURL\("), "marinDownload"),
@@ -42,6 +43,9 @@ def scan(root: Path) -> list[tuple[str, str, int, str]]:
         if SKIP_DIRS & set(path.relative_to(root).parts[:-1]):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
+        # A file field drawn from form.json (build-text.py) is a labeled form field, not an upload screen. Its lines are
+        # blanked, not removed, so line numbers still match.
+        text = GENERATED_FORM.sub(lambda m: "\n" * m.group(0).count("\n"), text)
         lines = text.split("\n")
         uses_upload = uses_upload or "marinUpload" in text
         for kind, pattern, helper in RULES:
