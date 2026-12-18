@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
@@ -10,6 +11,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ZIP_LIB_SRC = fs.readFileSync(path.join(ROOT, "assets/vendor/zip.js/zip-native.min.js"), "utf8");
 const APP_SRC = fs.readFileSync(path.join(ROOT, "assets/app.js"), "utf8");
 const HTML = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+// marinText as the shell gives it: the shell's word list and the app's, strict so a missing key fails the test.
+const { makeText } = createRequire(import.meta.url)(path.join(ROOT, "vendor/marinos/text-core.js"));
+const readJson = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf8"));
+const marinText = makeText({ shell: readJson("vendor/marinos/text.json"), app: readJson("text.json"), lang: "en", strict: true });
 
 class ClassList {
   constructor(el) {
@@ -231,6 +236,16 @@ function createHarness(initialUrl = "https://example.test/marin-zipper/") {
     marinDownload: ({ content, name }) => {
       marinDownloads.push({ content, name });
     },
+    marinText,
+    // The shell's tab switch: mark the tab, show its panel, and send marin-tab from the list (it bubbles to #start).
+    marinTabSelect: (tab, announce = true) => {
+      for (const id of ["create", "extract"]) {
+        const chosen = tab.id === `tab-${id}`;
+        byId.get(`tab-${id}`).setAttribute("aria-selected", String(chosen));
+        byId.get(`panel-${id}`).hidden = !chosen;
+      }
+      if (announce) return byId.get("start").dispatch("marin-tab", { detail: { list: "zip-mode", tab: tab.id.replace("tab-", "") } });
+    },
     matchMedia: () => ({ matches: true }),
     history: {
       replaceState: (_s, _t, nextUrl) => {
@@ -321,7 +336,7 @@ test("encrypts files with AES-256, rejects wrong password, extracts exact bytes,
   const encryptedBlob = h.downloads[0].blob;
   assert.equal(h.downloads[0].name, "marin-encrypted-files.zip");
 
-  await h.byId.get("tab-extract").click();
+  await h.context.marinTabSelect(h.byId.get("tab-extract"));
   assert.equal(h.byId.get("panel-extract").hidden, false);
   assert.match(h.context.location.search, /mode=extract/);
 
@@ -370,7 +385,7 @@ test("isolates upload callbacks and drops between Create ZIP, Extract ZIP, and h
   assert.equal(h.byId.get("selected-file-name").textContent, "No ZIP selected");
 
   // Dropping while on Extract ZIP does not add to Create ZIP's file list
-  await h.byId.get("tab-extract").click();
+  await h.context.marinTabSelect(h.byId.get("tab-extract"));
   await h.dispatchWindow("drop", {
     dataTransfer: { types: ["Files"], files: [fakeFile], items: [] }
   });

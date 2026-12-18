@@ -15,8 +15,10 @@ Marin Zipper follows the [MarinOS security standard](https://github.com/marincou
 ## Files
 
 - `index.html` - MarinOS shell web components (`marin-os-banner`, `marin-app-header`, `marin-app-info`, `marin-app-footer`), Create ZIP and Extract ZIP tab panels, forms, file lists, and full-page drag-and-drop overlay.
+- `text.json` - Every word the page and script show, by key (`python3 vendor/marinos/build-text.py .` writes them into `index.html`).
+- `tabs.json` - The Create ZIP and Extract ZIP tabs; the shell draws and switches them.
 - `assets/app.css` - App-specific styles.
-- `assets/app.js` - Tab switching, file and folder selection, full-page drag-and-drop, query-driven ZIP filename fields, password handling, AES-encrypted ZIP creation, ZIP decryption/extraction, individual downloads, and unencrypted ZIP repackaging.
+- `assets/app.js` - What happens when a tab opens, file and folder selection, full-page drag-and-drop, query-driven ZIP filename fields, password handling, AES-encrypted ZIP creation, ZIP decryption/extraction, individual downloads, and unencrypted ZIP repackaging.
 - `assets/vendor/zip.js/zip-native.min.js` - Official vendored zip.js native browser build.
 - `vendor/marinos/` - Vendored Marin App Shell release (do not edit vendored shell files directly).
 - `vendor/fonts/open-sans/OFL.txt` - Open Sans license file.
